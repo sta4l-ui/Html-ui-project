@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geometry Dash: sta4l Ultimate Edition 2025</title>
+    <style>
+        :root { --accent: #00ffcc; --mega: #ff00ff; --ultra: #f1c40f; }
+        body { margin: 0; background: #050505; color: white; font-family: 'Segoe UI', sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+        
+        .container { background: #111; padding: 20px; border-radius: 15px; border: 2px solid var(--accent); width: 500px; text-align: center; box-shadow: 0 0 40px rgba(0,255,204,0.1); z-index: 10; }
+        .tabs { display: flex; gap: 5px; margin-bottom: 15px; overflow-x: auto; padding-bottom: 5px; }
+        .tab-btn { flex: 1; padding: 10px; background: #222; border: none; color: white; cursor: pointer; border-radius: 5px; white-space: nowrap; transition: 0.3s; }
+        .tab-btn.active { background: var(--accent); color: black; font-weight: bold; }
+        
+        .content { display: none; max-height: 400px; overflow-y: auto; padding-right: 5px; }
+        .content::-webkit-scrollbar { width: 5px; }
+        .content::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 5px; }
+
+        .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .skin-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+        
+        .btn-lvl { padding: 12px; border: none; border-radius: 5px; cursor: pointer; color: white; font-weight: bold; transition: 0.2s; }
+        .btn-lvl:hover { filter: brightness(1.2); transform: scale(1.02); }
+
+        .skin-card { aspect-ratio: 1; border-radius: 8px; border: 2px solid #333; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s; }
+        .skin-card.selected { border-color: white; box-shadow: 0 0 10px white; }
+        .locked { opacity: 0.15; filter: grayscale(1); }
+
+        .case-card { background: #1a1a1a; padding: 15px; border-radius: 10px; border: 1px solid #444; margin-bottom: 10px; }
+        .case-ultra { border-color: var(--ultra); box-shadow: 0 0 15px rgba(241,196,15,0.2); }
+
+        canvas { background: #000; display: none; box-shadow: 0 0 60px #000; border: 2px solid #333; }
+        .stats-bar { position: absolute; top: 10px; width: 100%; text-align: center; pointer-events: none; display: none; font-size: 20px; z-index: 5; }
+        
+        .author-card { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; text-align: left; border-left: 4px solid var(--accent); }
+    </style>
+</head>
+<body>
+
+    <div class="stats-bar" id="gameStats">
+        <span id="stLvl"></span> | <span id="stPoints">0</span>/20 | <span id="stMode" style="color:var(--accent)">CUBE</span> | <span id="stBal"></span> 💎
+    </div>
+
+    <div class="container" id="menu">
+        <h1 style="color: var(--accent); margin: 0 0 10px 0; text-shadow: 0 0 10px var(--accent);">STA4L DASH PRO</h1>
+        <div style="font-size: 18px; margin-bottom: 15px; color: #f1c40f;">Баланс: <span id="balance">0</span> 💎</div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="showTab('lvls', this)">Уровни</button>
+            <button class="tab-btn" onclick="showTab('icons', this)">Иконки</button>
+            <button class="tab-btn" onclick="showTab('cases', this)">Кейсы</button>
+            <button class="tab-btn" onclick="showTab('authors', this)">Авторы</button>
+        </div>
+
+        <div id="lvls" class="content" style="display: block;">
+            <div class="grid" id="lvlList"></div>
+        </div>
+
+        <div id="icons" class="content"><div class="skin-grid" id="inventory"></div></div>
+
+        <div id="cases" class="content">
+            <div class="case-card">
+                <h4>Обычный кейс (1 иконка)</h4>
+                <button class="btn-lvl" style="background: var(--accent); color: black; width:100%" onclick="openCase(1, 50)">ОТКРЫТЬ (50 💎)</button>
+            </div>
+            <div class="case-card">
+                <h4 style="color: var(--mega)">Мега-кейс (5 иконок)</h4>
+                <button class="btn-lvl" style="background: var(--mega); width:100%" onclick="openCase(5, 250)">ОТКРЫТЬ (250 💎)</button>
+            </div>
+            <div class="case-card case-ultra">
+                <h4 style="color: var(--ultra)">УЛЬТРА-КЕЙС (10 иконок)</h4>
+                <button class="btn-lvl" style="background: var(--ultra); color: black; width:100%" onclick="openCase(10, 2000)">ОТКРЫТЬ (2000 💎)</button>
+            </div>
+        </div>
+
+        <div id="authors" class="content">
+            <div class="author-card">
+                <strong style="color:var(--accent); font-size: 18px;">👑 sta4l</strong>
+                <p style="font-size: 13px; color: #aaa;">Идейный лидер, главный тестировщик и владелец проекта.</p>
+                <strong style="color:var(--accent); font-size: 18px;">🤖 AI Assistant</strong>
+                <p style="font-size: 13px; color: #aaa;">Разработка движка, физики и визуальных эффектов (2025).</p>
+                <p style="font-size: 11px; color: #555; margin-top: 10px;">Версия: 3.0 Ultimate Final</p>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="game"></canvas>
+
+    <script>
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const allSkins = ['#ffff00', '#00ffff', '#ff00ff', '#ffffff', '#ff4444', '#44ff44', '#4444ff', '#ffa500', '#00ffcc', '#ff5733', '#c70039', '#900c3f', '#581845', '#1abc9c', '#2ecc71', '#3498db', '#9b59b6', '#34495e', '#e67e22', '#7f8c8d', '#f39c12', '#d35400', '#c0392b', '#7b241c', '#145a32', '#0e4b5a', '#1b4f72', '#212f3c', '#99a3a4', '#fefee0'];
+
+        let userData = JSON.parse(localStorage.getItem('sta4l_final_v3')) || { balance: 100, ownedSkins: [allSkins[0]], activeSkin: allSkins[0] };
+        let gameActive = false, points = 0, isPressing = false, obstacles = [], particles = [], powerUps = [], curLvl = null, activeMode = 'cube';
+        let screenShake = 0, hasShield = false, multiplier = 1;
+
+        const levels = [
+            { n: "Stereo Madness", s: 6, r: 0.015, bg: "#0051ff", mode: "cube", decor: "particles" },
+            { n: "Back On Track", s: 7.2, r: 0.018, bg: "#15803d", mode: "cube" },
+            { n: "Polargeist", s: 8.5, r: 0.022, bg: "#0d0d26", mode: "cube", decor: "lines" },
+            { n: "Dry Out", s: 10, r: 0.026, bg: "#9a3412", mode: "cube" },
+            { n: "Jumper", s: 12, r: 0.03, bg: "#000", mode: "cube", decor: "particles" },
+            { n: "Cycles", s: 14, r: 0.035, bg: "#6b21a8", mode: "cube" },
+            { n: "Wave Easy", s: 9, r: 0.03, bg: "#0369a1", mode: "wave" },
+            { n: "WAVE DEMON", s: 16, r: 0.045, bg: "#000", mode: "wave", decor: "shapes" },
+            { n: "Rocket Ship", s: 8, r: 0.03, bg: "#1e1b4b", mode: "ship" },
+            { n: "HELL GATE", s: 13, r: 0.045, bg: "#2d0000", mode: "ship" },
+            { n: "Hybrid Shift", s: 9, r: 0.03, bg: "#222", mode: "hybrid" }
+        ];
+
+        function save() { localStorage.setItem('sta4l_final_v3', JSON.stringify(userData)); document.getElementById('balance').innerText = userData.balance; renderInventory(); }
+        function showTab(t, b) { document.querySelectorAll('.content').forEach(c => c.style.display = 'none'); document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active')); document.getElementById(t).style.display = 'block'; b.classList.add('active'); }
+        
+        function renderInventory() {
+            const inv = document.getElementById('inventory'); inv.innerHTML = '';
+            allSkins.forEach(s => {
+                const owned = userData.ownedSkins.includes(s);
+                const div = document.createElement('div');
+                div.className = `skin-card ${owned ? '' : 'locked'} ${userData.activeSkin === s ? 'selected' : ''}`;
+                div.style.background = s; if(owned) div.onclick = () => { userData.activeSkin = s; save(); };
+                inv.appendChild(div);
+            });
+        }
+
+        function renderLvls() {
+            const list = document.getElementById('lvlList'); list.innerHTML = '';
+            levels.forEach((l, i) => {
+                const btn = document.createElement('button'); btn.className = 'btn-lvl';
+                btn.style.background = l.bg; btn.innerText = l.n; btn.onclick = () => start(i);
+                list.appendChild(btn);
+            });
+        }
+
+        function openCase(count, price) {
+            const unowned = allSkins.filter(s => !userData.ownedSkins.includes(s));
+            if(userData.balance < price) return alert("Мало 💎!");
+            if(unowned.length < count) return alert("Все иконки собраны!");
+            userData.balance -= price;
+            for(let i=0; i<count; i++) userData.ownedSkins.push(unowned.splice(Math.floor(Math.random()*unowned.length), 1)[0]);
+            save(); alert(`Вы получили ${count} иконок!`);
+        }
+
+        const player = { x: 80, y: 200, size: 30, dy: 0, angle: 0, grounded: false };
+
+        function start(idx) {
+            curLvl = JSON.parse(JSON.stringify(levels[idx]));
+            canvas.width = 800; canvas.height = 400; canvas.style.display = 'block';
+            document.getElementById('menu').style.display = 'none';
+            document.getElementById('gameStats').style.display = 'block';
+            document.getElementById('stLvl').innerText = curLvl.n;
+            gameActive = true; points = 0; obstacles = []; particles = []; powerUps = []; 
+            hasShield = false; multiplier = 1; player.y = 200; player.dy = 0;
+            activeMode = curLvl.mode === 'hybrid' ? 'cube' : curLvl.mode;
+            loop();
+        }
+
+        function loop() {
+            if(!gameActive) return;
+            applyEffects();
+            ctx.fillStyle = curLvl.bg; ctx.fillRect(0,0,800,400);
+            
+            // Статистика
+            document.getElementById('stPoints').innerText = points;
+            document.getElementById('stMode').innerText = activeMode.toUpperCase();
+            document.getElementById('stBal').innerText = userData.balance;
+
+            // Декор
+            if(curLvl.decor === "lines") {
+                ctx.strokeStyle = "rgba(255,255,255,0.1)";
+                for(let i=0; i<800; i+=40) { ctx.strokeRect(i - (points*2)%40, 0, 1, 400); }
+            }
+
+            // Физика режимов
+            if(activeMode === "cube") {
+                player.dy += 0.85; player.y += player.dy;
+                if(player.y > 340) { player.y = 340; player.dy = 0; player.grounded = true; player.angle = Math.round(player.angle/90)*90; }
+                else { player.grounded = false; player.angle += curLvl.s * 1.4; }
+            } else if(activeMode === "ship") {
+                player.dy += isPressing ? -0.55 : 0.55; player.dy *= 0.97; player.y += player.dy * 7;
+                player.angle = player.dy * 15;
+            } else if(activeMode === "wave") {
+                player.dy = isPressing ? -curLvl.s : curLvl.s;
+                player.y += player.dy * 0.75; player.angle = isPressing ? -45 : 45;
+            }
+
+            if(player.y < 0 || player.y > 370) { if(activeMode !== 'cube') gameOver(); else player.y = Math.max(0, player.y); }
+
+            // Частицы за игроком
+            if(Math.random() > 0.4) particles.push({x: player.x, y: player.y + 15, l: 1});
+            particles.forEach((p, i) => { 
+                p.x -= curLvl.s; p.l -= 0.05; 
+                ctx.fillStyle = `rgba(255,255,255,${p.l})`;
+                if(p.l > 0) ctx.fillRect(p.x, p.y, 8, 8); else particles.splice(i, 1);
+            });
+
+            // Отрисовка игрока
+            ctx.save(); ctx.translate(player.x + 15, player.y + 15); ctx.rotate(player.angle * Math.PI/180);
+            if(hasShield) { ctx.shadowBlur = 15; ctx.shadowColor = "gold"; }
+            ctx.fillStyle = userData.activeSkin; ctx.fillRect(-15, -15, 30, 30);
+            ctx.strokeStyle = "black"; ctx.lineWidth = 2; ctx.strokeRect(-15, -15, 30, 30); ctx.restore();
+
+            // Гибридный портал
+            if(curLvl.mode === 'hybrid' && points > 0 && points % 7 === 0 && !obstacles.some(o => o.x > 700)) {
+                ctx.fillStyle = "#00ffcc"; ctx.fillRect(800 - (points*curLvl.s)%100, 0, 40, 400); // Визуализация портала
+            }
+
+            // Препятствия
+            if(Math.random() < curLvl.r && (obstacles.length === 0 || obstacles[obstacles.length-1].x < 550)) {
+                let type = (activeMode === "cube") ? "spike" : (Math.random() > 0.5 ? "top" : "bot");
+                obstacles.push({x: 800, w: 30, h: 40 + Math.random()*25, type: type});
+            }
+
+            obstacles.forEach((o, i) => {
+                o.x -= curLvl.s; ctx.fillStyle = "#ff3333"; ctx.beginPath();
+                if(o.type === "bot" || o.type === "spike") { ctx.moveTo(o.x, 370); ctx.lineTo(o.x+15, 370-o.h); ctx.lineTo(o.x+30, 370); }
+                else { ctx.moveTo(o.x, 0); ctx.lineTo(o.x+15, o.h); ctx.lineTo(o.x+30, 0); }
+                ctx.fill();
+                
+                if(player.x + 25 > o.x && player.x + 5 < o.x + 30) {
+                    let hitY = (o.type === "bot" || o.type === "spike") ? (player.y + 25 > 370 - o.h) : (player.y + 5 < o.h);
+                    if(hitY) {
+                        if(hasShield) { hasShield = false; obstacles.splice(i, 1); screenShake = 20; }
+                        else gameOver();
+                    }
+                }
+                if(o.x < -40) { obstacles.splice(i, 1); points++; }
+            });
+
+            // Сферы
+            if(Math.random() < 0.005) powerUps.push({x: 800, y: 100+Math.random()*200, t: ['shield','grav'][Math.floor(Math.random()*2)]});
+            powerUps.forEach((p, i) => {
+                p.x -= curLvl.s; ctx.fillStyle = p.t === 'shield' ? 'gold' : '#00ff00';
+                ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, 7); ctx.fill();
+                if(Math.hypot(player.x+15-p.x, player.y+15-p.y) < 30) {
+                    if(p.t === 'shield') hasShield = true; else player.dy = -12;
+                    powerUps.splice(i, 1); screenShake = 10;
+                }
+            });
+
+            if(points >= 20) { userData.balance += (100 * multiplier); save(); alert("ПОБЕДА! +100 💎"); location.reload(); }
+            ctx.fillStyle = "#fff"; ctx.fillRect(0, 370, 800, 30);
+            requestAnimationFrame(loop);
+        }
+
+        function applyEffects() {
+            if(screenShake > 0) {
+                let x = (Math.random()-0.5)*screenShake; let y = (Math.random()-0.5)*screenShake;
+                canvas.style.transform = `translate(${x}px, ${y}px)`; screenShake *= 0.9;
+            }
+        }
+
+        function gameOver() { gameActive = false; screenShake = 30; setTimeout(() => { alert("ВРЕЗАЛСЯ!"); location.reload(); }, 100); }
+
+        const hDown = () => { isPressing = true; if(player.grounded && activeMode === "cube") player.dy = -13.5; };
+        window.onkeydown = e => { if(e.code === 'Space' || e.code === 'ArrowUp') hDown(); };
+        window.onkeyup = () => isPressing = false;
+        canvas.onmousedown = hDown; canvas.onmouseup = () => isPressing = false;
+
+        save(); renderLvls(); renderInventory();
+    </script>
+</body>
+</html>
