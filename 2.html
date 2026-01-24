@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>DDNet HTML - Linear Map</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #202020; font-family: sans-serif; }
+        canvas { display: block; background: #5683b3; }
+        #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; background: rgba(0,0,0,0.5); }
+        .menu-box { background: #2c3e50; padding: 30px; border-radius: 10px; color: white; text-align: center; border: 3px solid #34495e; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        button { background: #3498db; color: white; border: none; padding: 12px; margin: 8px; cursor: pointer; border-radius: 5px; width: 220px; font-weight: bold; }
+        button:hover { background: #2980b9; }
+        .hidden { display: none !important; }
+        .setting-row { margin: 10px 0; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+
+    <canvas id="game"></canvas>
+
+    <div id="ui-layer">
+        <!-- Главное меню -->
+        <div id="main-menu" class="menu-box">
+            <h1 style="color: #f1c40f;">DDNet: Linear</h1>
+            <button onclick="startGame()">ИГРАТЬ (LINEAR)</button>
+            <button onclick="showMenu('settings-menu')">НАСТРОЙКИ</button>
+            <button onclick="showMenu('map-menu')">ДРУГИЕ КАРТЫ</button>
+        </div>
+
+        <!-- Настройки -->
+        <div id="settings-menu" class="menu-box hidden">
+            <h2>Настройки</h2>
+            <div class="setting-row"><span>Цвет:</span><input type="color" id="skinColor" value="#ff9999" onchange="updateSkin()"></div>
+            <div class="setting-row"><span>Влево:</span><button style="width:80px" onclick="rebind('left')" id="btn-left">A</button></div>
+            <div class="setting-row"><span>Вправо:</span><button style="width:80px" onclick="rebind('right')" id="btn-right">D</button></div>
+            <div class="setting-row"><span>Прыжок:</span><button style="width:80px" onclick="rebind('jump')" id="btn-jump">W</button></div>
+            <button onclick="showMenu('main-menu')" style="background:#e67e22;">НАЗАД</button>
+        </div>
+
+        <!-- Карты -->
+        <div id="map-menu" class="menu-box hidden">
+            <h2>Выбор уровня</h2>
+            <button onclick="setMap(0)">Карта Linear</button>
+            <button onclick="setMap(1)">Тестовая площадка</button>
+            <button onclick="showMenu('main-menu')" style="background:#e67e22;">НАЗАД</button>
+        </div>
+    </div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let gameState = 'MENU';
+let currentMap = 0;
+let cameraX = 0;
+
+const config = {
+    skin: '#ff9999',
+    controls: { left: 'KeyA', right: 'KeyD', jump: 'Space' }
+};
+
+// Воссоздание сегментов карты Linear (череда платформ)
+const maps = [
+    [ // Карта 0: Linear style
+        {x: 0, y: 600, w: 600, h: 200},   // Спавн
+        {x: 750, y: 500, w: 150, h: 30},  // Прыжок 1
+        {x: 1000, y: 400, w: 150, h: 30}, // Прыжок 2
+        {x: 1300, y: 300, w: 200, h: 30}, // Прыжок 3
+        {x: 1600, y: 500, w: 400, h: 30}, // Длинная платформа
+        {x: 2100, y: 400, w: 50, h: 400}, // Стена для хука
+        {x: 2400, y: 550, w: 800, h: 50}, // Финишная прямая
+        {x: 1800, y: 150, w: 100, h: 10}  // Высокая точка
+    ],
+    [ // Карта 1: Box
+        {x: 0, y: 700, w: 2000, h: 50}, {x: 400, y: 500, w: 200, h: 20}
+    ]
+];
+
+let player = { x: 100, y: 500, vx: 0, vy: 0, size: 20, onGround: false, hook: { active: false, x: 0, y: 0 } };
+let keys = {};
+let mouse = { x: 0, y: 0, pressed: false };
+let rebindingAction = null;
+
+function showMenu(id) {
+    document.querySelectorAll('.menu-box').forEach(el => el.classList.add('hidden'));
+    document.getElementById(id).classList.remove('hidden');
+    document.getElementById('ui-layer').classList.remove('hidden');
+}
+
+function startGame() {
+    document.getElementById('ui-layer').classList.add('hidden');
+    gameState = 'PLAYING';
+    player.x = 100; player.y = 500; player.vx = 0; player.vy = 0;
+}
+
+function setMap(i) {
+    currentMap = i;
+    startGame(); // Сразу запускаем после выбора
+}
+
+function updateSkin() { config.skin = document.getElementById('skinColor').value; }
+
+function rebind(action) {
+    rebindingAction = action;
+    document.getElementById('btn-' + action).innerText = "???";
+}
+
+window.addEventListener('keydown', e => {
+    if (rebindingAction) {
+        config.controls[rebindingAction] = e.code;
+        document.getElementById('btn-' + rebindingAction).innerText = e.code.replace('Key','');
+        rebindingAction = null; return;
+    }
+    keys[e.code] = true;
+    if (e.code === 'Escape') { gameState = 'MENU'; showMenu('main-menu'); }
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+window.addEventListener('mousemove', e => {
+    // Учет камеры при движении мыши
+    mouse.x = e.clientX + cameraX;
+    mouse.y = e.clientY;
+});
+window.addEventListener('mousedown', () => { if(gameState==='PLAYING') mouse.pressed = true; });
+window.addEventListener('mouseup', () => { mouse.pressed = false; player.hook.active = false; });
+
+function update() {
+    if (gameState === 'PLAYING') {
+        if (keys[config.controls.left]) player.vx -= 1.1;
+        if (keys[config.controls.right]) player.vx += 1.1;
+        player.vx *= 0.91;
+        player.vy += 0.45;
+
+        if ((keys[config.controls.jump] || keys['KeyW']) && player.onGround) {
+            player.vy = -11; player.onGround = false;
+        }
+
+        if (mouse.pressed) {
+            if (!player.hook.active) {
+                let dx = mouse.x - player.x, dy = mouse.y - player.y;
+                if (Math.sqrt(dx*dx + dy*dy) < 500) { player.hook.active = true; player.hook.x = mouse.x; player.hook.y = mouse.y; }
+            } else {
+                let dx = player.hook.x - player.x, dy = player.hook.y - player.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                player.vx += (dx/dist) * 0.75; player.vy += (dy/dist) * 0.75;
+            }
+        }
+
+        player.x += player.vx;
+        player.y += player.vy;
+        player.onGround = false;
+
+        maps[currentMap].forEach(r => {
+            if (player.x + player.size > r.x && player.x - player.size < r.x + r.w &&
+                player.y + player.size > r.y && player.y - player.size < r.y + r.h) {
+                if (player.vy > 0 && player.y < r.y + 10) { player.y = r.y - player.size; player.vy = 0; player.onGround = true; }
+            }
+        });
+
+        if (player.y > 1000) { player.x = 100; player.y = 500; player.vx = 0; player.vy = 0; }
+        
+        // Камера следует за игроком
+        cameraX = player.x - canvas.width / 2;
+    }
+
+    draw();
+    requestAnimationFrame(update);
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.translate(-cameraX, 0); // Сдвиг мира для камеры
+
+    // Рисуем уровень
+    ctx.fillStyle = '#2c3e50';
+    maps[currentMap].forEach(r => {
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.strokeStyle = '#34495e'; ctx.strokeRect(r.x, r.y, r.w, r.h);
+    });
+
+    if (gameState === 'PLAYING') {
+        if (player.hook.active) {
+            ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(player.x, player.y); ctx.lineTo(player.hook.x, player.hook.y); ctx.stroke();
+        }
+        // Скин
+        ctx.fillStyle = config.skin;
+        ctx.beginPath(); ctx.arc(player.x, player.y, player.size, 0, Math.PI*2); ctx.fill();
+        ctx.strokeStyle = '#000'; ctx.stroke();
+        // Глаза (смотрят в сторону мыши)
+        let angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+        ctx.fillStyle = 'white';
+        ctx.beginPath(); ctx.arc(player.x + Math.cos(angle)*8, player.y + Math.sin(angle)*5, 6, 0, Math.PI*2); ctx.fill();
+        ctx.fillStyle = 'black';
+        ctx.beginPath(); ctx.arc(player.x + Math.cos(angle)*10, player.y + Math.sin(angle)*5, 2, 0, Math.PI*2); ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+update();
+</script>
+</body>
+</html>
